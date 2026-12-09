@@ -1,0 +1,84 @@
+{
+ "niche": "space",
+ "title": "You'd Never Reach the Bottom #shorts",
+ "description": "The strangest fall in the universe.",
+ "tags": [
+  "black hole"
+ ],
+ "new_art": [],
+ "scenes": [
+  {
+   "id": "S01",
+   "template": "title",
+   "narration": "If you fell into a black hole, you'd never see the bottom.",
+   "heading": "Never Reach the Bottom",
+   "subheading": "",
+   "big_value": "",
+   "items": [],
+   "art_id": "a1",
+   "chapter": ""
+  },
+  {
+   "id": "S02",
+   "template": "fact",
+   "narration": "The nearest one is fifteen hundred sixty light years away.",
+   "heading": "Nearest black hole",
+   "subheading": "",
+   "big_value": "1,560 ly",
+   "items": [],
+   "art_id": "a4",
+   "chapter": ""
+  },
+  {
+   "id": "S03",
+   "template": "myth_fact",
+   "narration": "They don't suck. Far away, they pull like any star.",
+   "heading": "",
+   "subheading": "",
+   "big_value": "",
+   "items": [
+    "Black holes suck everything",
+    "They pull like any star of equal mass"
+   ],
+   "art_id": "",
+   "chapter": ""
+  },
+  {
+   "id": "S04",
+   "template": "list",
+   "narration": "Three parts: singularity, horizon, and a glowing disk.",
+   "heading": "Three parts",
+   "subheading": "",
+   "big_value": "",
+   "items": [
+    "Singularity",
+    "Horizon",
+    "Glowing disk"
+   ],
+   "art_id": "",
+   "chapter": ""
+  },
+  {
+   "id": "S05",
+   "template": "art",
+   "narration": "And near the edge, time itself slows to a crawl.",
+   "heading": "Time slows down",
+   "subheading": "",
+   "big_value": "",
+   "items": [],
+   "art_id": "a2",
+   "chapter": ""
+  },
+  {
+   "id": "S06",
+   "template": "outro",
+   "narration": "Would you go? Answer yes or no. Full story linked below.",
+   "heading": "Would you go? Yes or no?",
+   "subheading": "Full video linked",
+   "big_value": "",
+   "items": [],
+   "art_id": "a3",
+   "chapter": ""
+  }
+ ]
+}

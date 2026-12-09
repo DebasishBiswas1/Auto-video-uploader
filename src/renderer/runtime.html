@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: "Pop"; src: url("../../fonts/Poppins-ExtraBold.ttf"); font-weight: 800; }
+@font-face { font-family: "Pop"; src: url("../../fonts/Poppins-Bold.ttf"); font-weight: 700; }
+@font-face { font-family: "Pop"; src: url("../../fonts/Poppins-Medium.ttf"); font-weight: 500; }
+* { box-sizing: border-box; margin: 0; padding: 0; transition: none !important; }
+html, body { background: #000; overflow: hidden; }
+#stage { position: relative; overflow: hidden; font-family: "Pop", "DejaVu Sans", sans-serif;
+  color: var(--text); --u: calc(var(--W) / 1920); }
+#bg { position: absolute; inset: 0; }
+.scene { position: absolute; inset: 0; display: none; }
+.abs { position: absolute; }
+.art { position: absolute; }
+.art-in { width: 100%; height: 100%; }
+h1, h2, .big, .item, .card, .quote { will-change: transform, opacity; }
+.fit { overflow: hidden; }
+.accent { color: var(--accent); }
+.pill { display: inline-block; padding: .25em .9em; border-radius: 999px; background: var(--accent);
+  color: var(--bg1); font-weight: 800; }
+.glass { background: rgba(255,255,255,.07); border: 2px solid rgba(255,255,255,.12);
+  border-radius: calc(36 * var(--u)); backdrop-filter: blur(6px); }
+h1 { font-weight: 800; line-height: 1.05; letter-spacing: -.01em; text-shadow: 0 .06em .25em rgba(0,0,0,.45); }
+h2 { font-weight: 500; line-height: 1.25; opacity: .92; }
+.big { font-weight: 800; line-height: 1; color: var(--accent);
+  text-shadow: 0 0 .25em color-mix(in srgb, var(--accent) 45%, transparent); }
+.item { display: flex; align-items: center; gap: .6em; font-weight: 700; margin: .35em 0;
+  padding: .45em .8em; }
+.num { flex: none; width: 1.7em; height: 1.7em; border-radius: 50%; background: var(--accent);
+  color: var(--bg1); display: grid; place-items: center; font-weight: 800; font-size: .8em; }
+.card { padding: 1em; text-align: center; font-weight: 700; }
+.vs { width: 2.6em; height: 2.6em; border-radius: 50%; background: var(--accent2); color: var(--bg1);
+  display: grid; place-items: center; font-weight: 800; }
+.tl-line { position: absolute; background: rgba(255,255,255,.18); border-radius: 9px; }
+.tl-fill { position: absolute; background: var(--accent); border-radius: 9px; }
+.tl-item { position: absolute; text-align: center; }
+.tl-dot { width: 1em; height: 1em; border-radius: 50%; background: var(--accent);
+  box-shadow: 0 0 0 .3em color-mix(in srgb, var(--accent) 30%, transparent); margin: 0 auto .5em; }
+.tl-date { font-weight: 800; color: var(--accent); }
+.tl-ev { font-weight: 500; }
+.qmark { font-weight: 800; color: var(--accent); line-height: .7; }
+.quote { font-weight: 700; line-height: 1.25; }
+.tag { font-weight: 800; letter-spacing: .12em; font-size: .7em; padding: .2em .7em; border-radius: 999px;
+  display: inline-block; margin-bottom: .5em; }
+.myth .tag { background: #ff5c5c; color: #fff; }
+.fact .tag { background: #3ddc84; color: #04140c; }
+.strike { position: absolute; left: 4%; top: 55%; height: .14em; background: #ff5c5c; border-radius: 9px; }
+#caption { position: absolute; left: 0; right: 0; text-align: center; font-weight: 800; pointer-events: none; }
+#caption span { display: inline-block; margin: 0 .14em; }
+#caption .on { color: var(--accent); }
+#chapterTag { position: absolute; font-weight: 700; opacity: .8; }
+#brand { position: absolute; font-weight: 700; opacity: .55; letter-spacing: .04em; }
+#progress { position: absolute; left: 0; top: 0; height: calc(10 * var(--u)); background: var(--accent); }
+#flash { position: absolute; inset: 0; background: var(--bg1); pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="bg"></canvas>
+  <div id="scenes"></div>
+  <div id="chapterTag"></div>
+  <div id="brand"></div>
+  <div id="caption"></div>
+  <div id="progress"></div>
+  <div id="flash"></div>
+</div>
+<script>
+"use strict";
+let P, W, H, PORT, S = [], ctx, parts = [], blobs = [];
+const $ = (q, r = document) => r.querySelector(q);
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const easeOut = p => 1 - Math.pow(1 - p, 3);
+const easeBack = p => { const c = 1.7; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); };
+const esc = s => String(s || "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
+
+// ------------------------------------------------------------------ layout helpers
+// Units: designed on a 1920-wide (landscape) or 1080-wide (portrait) canvas.
+function u(v) { return (v * W / (PORT ? 1080 : 1920)).toFixed(1) + "px"; }
+function box(x, y, w, h, extra = "") { return `left:${u(x)};top:${u(y)};width:${u(w)};height:${u(h)};${extra}`; }
+function art(sc, x, y, w, h, cls = "") {
+  if (!sc.art_svg) return "";
+  return `<div class="art ${cls}" style="${box(x, y, w, h)}"><div class="art-in" data-art></div></div>`;
+}
+function A(kind, d, extra = "") { return `data-a="${kind}" data-d="${d}" ${extra}`; }
+
+// ------------------------------------------------------------------ templates
+const T = {};
+T.title = sc => PORT ? `
+  ${art(sc, 90, 150, 900, 900, "kb")}
+  <div class="abs fit" style="${box(70, 1010, 940, 330, "text-align:center")}"><h1 ${A("up", .1)} data-fit="110">${esc(sc.heading)}</h1></div>
+  <div class="abs fit" style="${box(90, 1330, 900, 130, "text-align:center")}"><h2 ${A("up", .4)} data-fit="52">${esc(sc.subheading)}</h2></div>`
+ : `
+  ${art(sc, 960, 90, 900, 900, "kb")}
+  <div class="abs fit" style="${box(120, 250, 860, 420, "display:flex;align-items:flex-end")}"><h1 ${A("up", .1)} data-fit="128">${esc(sc.heading)}</h1></div>
+  <div class="abs fit" style="${box(120, 700, 820, 160)}"><h2 ${A("up", .4)} data-fit="54">${esc(sc.subheading)}</h2></div>`;
+
+T.art = sc => (PORT ? `${art(sc, 60, 230, 960, 960, "kb pop")}
+  <div class="abs" style="${box(90, 1230, 900, 120, "text-align:center")}"><span class="pill" ${A("pop", .3)} data-fit="54">${esc(sc.heading)}</span></div>`
+ : `${art(sc, 560, 130, 800, 800, "kb pop")}
+  <div class="abs" style="${box(260, 50, 1400, 110, "text-align:center")}"><span class="pill" ${A("pop", .3)} data-fit="52">${esc(sc.heading)}</span></div>`);
+
+T.fact = sc => PORT ? `
+  ${sc.art_svg ? art(sc, 240, 200, 600, 600, "kb") : ""}
+  <div class="abs fit" style="${box(40, sc.art_svg ? 820 : 520, 1000, 330, "text-align:center")}"><div class="big" ${A("pop", .15)} data-count data-fit="220">${esc(sc.big_value)}</div></div>
+  <div class="abs fit" style="${box(80, sc.art_svg ? 1160 : 880, 920, 230, "text-align:center")}"><h1 ${A("up", .5)} data-fit="74">${esc(sc.heading)}</h1></div>`
+ : `
+  ${sc.art_svg ? art(sc, 1130, 170, 700, 700, "kb") : ""}
+  <div class="abs fit" style="${box(sc.art_svg ? 110 : 160, 230, sc.art_svg ? 1000 : 1600, 360, sc.art_svg ? "" : "text-align:center")}"><div class="big" ${A("pop", .15)} data-count data-fit="250">${esc(sc.big_value)}</div></div>
+  <div class="abs fit" style="${box(sc.art_svg ? 115 : 160, 620, sc.art_svg ? 960 : 1600, 260, sc.art_svg ? "" : "text-align:center")}"><h1 ${A("up", .5)} data-fit="78">${esc(sc.heading)}</h1></div>`;
+
+T.list = sc => {
+  const n = Math.max(1, sc.items.length), step = Math.min(1.6, (sc.dur * .62) / n);
+  const items = sc.items.map((t, i) => `<div class="item glass" ${A("left", .45 + i * step)}><span class="num">${i + 1}</span><span>${esc(t)}</span></div>`).join("");
+  return PORT ? `
+  ${sc.art_svg ? art(sc, 330, 170, 420, 420, "kb") : ""}
+  <div class="abs fit" style="${box(70, sc.art_svg ? 600 : 300, 940, 200, "text-align:center")}"><h1 ${A("up", .1)} data-fit="80">${esc(sc.heading)}</h1></div>
+  <div class="abs fit" style="${box(90, sc.art_svg ? 820 : 520, 900, sc.art_svg ? 640 : 860, "font-size:" + u(sc.art_svg ? 58 : 70))}" data-fitbox>${items}</div>`
+ : `
+  ${sc.art_svg ? art(sc, 1250, 220, 600, 600, "kb") : ""}
+  <div class="abs fit" style="${box(130, 110, sc.art_svg ? 1100 : 1660, 170)}"><h1 ${A("up", .1)} data-fit="88">${esc(sc.heading)}</h1></div>
+  <div class="abs fit" style="${box(130, 310, sc.art_svg ? 1060 : 1300, 680, "font-size:" + u(58))}" data-fitbox>${items}</div>`;
+};
+
+T.compare = sc => {
+  const [l, r] = [sc.items[0] || "", sc.items[1] || ""];
+  return PORT ? `
+  <div class="abs fit" style="${box(70, 200, 940, 200, "text-align:center")}"><h1 ${A("up", .1)} data-fit="84">${esc(sc.heading)}</h1></div>
+  ${art(sc, 290, 420, 500, 500, "kb")}
+  <div class="abs card glass fit" style="${box(60, 960, 420, 280, "display:grid;place-items:center")}" ${A("left", .5)}><div data-fit="64">${esc(l)}</div></div>
+  <div class="abs card glass fit" style="${box(600, 960, 420, 280, "display:grid;place-items:center")}" ${A("right", .8)}><div data-fit="64">${esc(r)}</div></div>
+  <div class="abs vs" style="${box(470, 1030, 140, 140, "font-size:" + u(52))}" ${A("pop", 1.1)}>VS</div>
+  <div class="abs fit" style="${box(80, 1290, 920, 160, "text-align:center")}"><h2 ${A("up", Math.min(sc.dur * .55, 3))} data-fit="54">${esc(sc.subheading)}</h2></div>`
+ : `
+  <div class="abs fit" style="${box(160, 80, 1600, 160, "text-align:center")}"><h1 ${A("up", .1)} data-fit="88">${esc(sc.heading)}</h1></div>
+  ${art(sc, 790, 290, 340, 340, "kb")}
+  <div class="abs card glass fit" style="${box(140, 300, 600, 380, "display:grid;place-items:center")}" ${A("left", .5)}><div data-fit="80">${esc(l)}</div></div>
+  <div class="abs card glass fit" style="${box(1180, 300, 600, 380, "display:grid;place-items:center")}" ${A("right", .8)}><div data-fit="80">${esc(r)}</div></div>
+  <div class="abs vs" style="${box(890, 700, 140, 140, "font-size:" + u(54))}" ${A("pop", 1.1)}>VS</div>
+  <div class="abs fit" style="${box(200, 860, 1520, 150, "text-align:center")}"><h2 ${A("up", Math.min(sc.dur * .55, 3))} data-fit="58">${esc(sc.subheading)}</h2></div>`;
+};
+
+T.timeline = sc => {
+  const n = Math.max(1, sc.items.length), step = Math.min(1.8, sc.dur * .7 / n);
+  let html = `<div class="abs fit" style="${box(PORT ? 70 : 160, PORT ? 180 : 110, PORT ? 940 : 1600, PORT ? 200 : 170, "text-align:center")}"><h1 ${A("up", .1)} data-fit="${PORT ? 84 : 90}">${esc(sc.heading)}</h1></div>`;
+  if (PORT) {
+    html += `<div class="tl-line" style="${box(196, 470, 12, 930)}"></div><div class="tl-fill" data-fill="${step * n + .4}" style="${box(196, 470, 12, 930)}"></div>`;
+    sc.items.forEach((t, i) => {
+      const [d, e] = t.includes("|") ? t.split("|") : ["", t];
+      const y = 450 + i * (980 / n);
+      html += `<div class="abs" style="${box(150, y, 860, 170, "display:flex;gap:" + u(40) + ";align-items:flex-start")}" ${A("left", .4 + i * step)}>
+        <div class="tl-dot" style="font-size:${u(104)};margin:0;flex:none;width:1em;height:1em"></div>
+        <div class="fit" style="height:${u(170)}" data-fitbox><div class="tl-date" style="font-size:${u(54)}">${esc(d.trim())}</div><div class="tl-ev" style="font-size:${u(48)}">${esc(e.trim())}</div></div></div>`;
+    });
+  } else {
+    html += `<div class="tl-line" style="${box(180, 520, 1560, 12)}"></div><div class="tl-fill" data-fill="${step * n + .4}" style="${box(180, 520, 1560, 12)}"></div>`;
+    const colW = 1560 / n;
+    sc.items.forEach((t, i) => {
+      const [d, e] = t.includes("|") ? t.split("|") : ["", t];
+      html += `<div class="tl-item" style="${box(180 + i * colW, 494, colW, 420)}" ${A("up", .4 + i * step)}>
+        <div class="tl-dot" style="font-size:${u(64)}"></div>
+        <div class="fit" style="height:${u(330)};padding:0 ${u(14)}" data-fitbox><div class="tl-date" style="font-size:${u(58)}">${esc(d.trim())}</div><div class="tl-ev" style="font-size:${u(44)}">${esc(e.trim())}</div></div></div>`;
+    });
+  }
+  return html;
+};
+
+T.quote = sc => PORT ? `
+  <div class="abs qmark" style="${box(80, 330, 300, 300, "font-size:" + u(400))}" ${A("pop", .1)}>&ldquo;</div>
+  <div class="abs fit" style="${box(90, 560, 900, 640)}"><div class="quote" ${A("up", .35)} data-fit="80">${esc(sc.heading)}</div></div>
+  <div class="abs fit" style="${box(90, 1230, 900, 160)}"><h2 class="accent" ${A("left", 1)} data-fit="50">&mdash; ${esc(sc.subheading)}</h2></div>`
+ : `
+  <div class="abs qmark" style="${box(150, 150, 300, 300, "font-size:" + u(420))}" ${A("pop", .1)}>&ldquo;</div>
+  <div class="abs fit" style="${box(300, 250, 1350, 520)}"><div class="quote" ${A("up", .35)} data-fit="88">${esc(sc.heading)}</div></div>
+  <div class="abs fit" style="${box(300, 800, 1350, 140)}"><h2 class="accent" ${A("left", 1)} data-fit="54">&mdash; ${esc(sc.subheading)}</h2></div>`;
+
+T.myth_fact = sc => {
+  const flip = Math.min(sc.dur * .42, 3.2);
+  const [m, f] = [sc.items[0] || "", sc.items[1] || ""];
+  return PORT ? `
+  <div class="abs card glass myth" style="${box(70, 330, 940, 470, "text-align:left;padding:" + u(50))}" ${A("left", .15)}>
+    <span class="tag" style="font-size:${u(42)}">MYTH</span><div class="fit" style="height:${u(300)}"><div data-fit="70">${esc(m)}</div></div>
+    <div class="strike" data-strike="${flip}" style="height:${u(12)}"></div></div>
+  <div class="abs card glass fact" style="${box(70, 870, 940, 520, "text-align:left;padding:" + u(50))}" ${A("pop", flip + .25)}>
+    <span class="tag" style="font-size:${u(42)}">FACT</span><div class="fit" style="height:${u(350)}"><div data-fit="70">${esc(f)}</div></div></div>`
+ : `
+  <div class="abs card glass myth" style="${box(130, 230, 780, 560, "text-align:left;padding:" + u(56))}" ${A("left", .15)}>
+    <span class="tag" style="font-size:${u(40)}">MYTH</span><div class="fit" style="height:${u(390)}"><div data-fit="72">${esc(m)}</div></div>
+    <div class="strike" data-strike="${flip}" style="height:${u(12)}"></div></div>
+  <div class="abs card glass fact" style="${box(1010, 230, 780, 560, "text-align:left;padding:" + u(56))}" ${A("pop", flip + .25)}>
+    <span class="tag" style="font-size:${u(40)}">FACT</span><div class="fit" style="height:${u(390)}"><div data-fit="72">${esc(f)}</div></div></div>`;
+};
+
+T.chapter = sc => PORT ? `
+  <div class="abs" style="${box(90, 700, 900, 100, "text-align:center")}"><span class="pill" style="font-size:${u(44)}" ${A("pop", .1)}>${esc(sc.subheading)}</span></div>
+  <div class="abs fit" style="${box(60, 840, 960, 400, "text-align:center")}"><h1 ${A("wipe", .35)} data-fit="130">${esc(sc.heading)}</h1></div>`
+ : `
+  ${art(sc, 1240, 260, 560, 560, "kb")}
+  <div class="abs" style="${box(160, 330, 1000, 100)}"><span class="pill" style="font-size:${u(46)}" ${A("pop", .1)}>${esc(sc.subheading)}</span></div>
+  <div class="abs fit" style="${box(160, 460, sc.art_svg ? 1060 : 1600, 330)}"><h1 ${A("wipe", .35)} data-fit="140">${esc(sc.heading)}</h1></div>`;
+
+T.outro = sc => PORT ? `
+  ${art(sc, 290, 200, 500, 500, "kb")}
+  <div class="abs fit" style="${box(70, sc.art_svg ? 740 : 560, 940, 400, "text-align:center")}"><h1 ${A("up", .1)} data-fit="96">${esc(sc.heading)}</h1></div>
+  <div class="abs" style="${box(90, sc.art_svg ? 1180 : 1000, 900, 140, "text-align:center")}"><span class="pill pulse" style="font-size:${u(56)}" ${A("pop", .7)}>${esc(sc.subheading)}</span></div>`
+ : `
+  ${art(sc, 1200, 200, 620, 620, "kb")}
+  <div class="abs fit" style="${box(140, 260, sc.art_svg ? 1040 : 1640, 420, sc.art_svg ? "" : "text-align:center")}"><h1 ${A("up", .1)} data-fit="110">${esc(sc.heading)}</h1></div>
+  <div class="abs" style="${box(140, 720, sc.art_svg ? 1040 : 1640, 140, sc.art_svg ? "" : "text-align:center")}"><span class="pill pulse" style="font-size:${u(58)}" ${A("pop", .7)}>${esc(sc.subheading)}</span></div>`;
+
+// ------------------------------------------------------------------ fitting text
+function fitAll(root) {
+  root.querySelectorAll("[data-fit]").forEach(el => {
+    const box = el.closest(".fit") || el.parentElement;
+    let px = parseFloat(el.dataset.fit) * W / (PORT ? 1080 : 1920);
+    el.style.fontSize = px + "px";
+    let guard = 0;
+    // offsetHeight/offsetWidth ignore transforms, so entrance animations can't fool the check
+    const bad = () => el.offsetHeight > box.clientHeight + 1 || el.offsetWidth > box.clientWidth + 1 ||
+                      el.scrollWidth > el.clientWidth + 1 || box.scrollWidth > box.clientWidth + 1;
+    while (bad() && px > 14 && guard++ < 80) {
+      px *= 0.94; el.style.fontSize = px + "px";
+    }
+  });
+  root.querySelectorAll("[data-fitbox]").forEach(el => {
+    let fs = parseFloat(getComputedStyle(el).fontSize), guard = 0;
+    while (el.scrollHeight > el.clientHeight + 1 && fs > 14 && guard++ < 80) { fs *= .94; el.style.fontSize = fs + "px"; }
+  });
+}
+
+// ------------------------------------------------------------------ count-up numbers
+function setupCount(el) {
+  const raw = el.textContent, m = raw.match(/-?\d[\d,]*\.?\d*/);
+  if (!m) return null;
+  const numStr = m[0], val = parseFloat(numStr.replace(/,/g, ""));
+  if (!isFinite(val)) return null;
+  const dec = (numStr.split(".")[1] || "").length, commas = numStr.includes(",");
+  const pre = raw.slice(0, m.index), post = raw.slice(m.index + numStr.length);
+  const fmt = v => { let s = v.toFixed(dec); if (commas) { const [a, b] = s.split("."); s = a.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (b ? "." + b : ""); } return pre + s + post; };
+  // reserve the final width so layout doesn't jump
+  el.style.minWidth = el.offsetWidth + "px";
+  return { el, val, fmt };
+}
+
+// ------------------------------------------------------------------ background
+function setupBg() {
+  const c = $("#bg"); c.width = W; c.height = H; ctx = c.getContext("2d");
+  const r = rng(7), type = P.particles;
+  const N = { stars: 170, bubbles: 45, dust: 90, cells: 18, sparks: 55, rain: 120, ash: 70, leaves: 30, coins: 26, embers: 70 }[type] || 60;
+  for (let i = 0; i < N; i++) parts.push({ x: r(), y: r(), s: r(), p: r() * 6.28, v: .3 + r() });
+  for (let i = 0; i < 4; i++) blobs.push({ x: r(), y: r(), s: .3 + r() * .4, p: r() * 6.28 });
+}
+function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
+function drawBg(t) {
+  const th = P.theme, k = Math.min(W, H);
+  const g = ctx.createRadialGradient(W * .5, H * .3, 0, W * .5, H * .5, Math.max(W, H) * .85);
+  g.addColorStop(0, th.bg2); g.addColorStop(1, th.bg1);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  blobs.forEach((b, i) => {
+    const x = (b.x + .06 * Math.sin(t * .05 + b.p)) * W, y = (b.y + .06 * Math.cos(t * .04 + b.p)) * H, rr = b.s * k;
+    const gg = ctx.createRadialGradient(x, y, 0, x, y, rr);
+    gg.addColorStop(0, hexA(i % 2 ? th.accent2 : th.accent, .10)); gg.addColorStop(1, hexA(th.accent, 0));
+    ctx.fillStyle = gg; ctx.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+  });
+  const type = P.particles, wrap = v => ((v % 1) + 1) % 1;
+  ctx.save();
+  for (const q of parts) {
+    let x, y, a, sz;
+    switch (type) {
+      case "stars":
+        x = wrap(q.x + t * .004 * q.v) * W; y = q.y * H; sz = (.6 + q.s * 1.8) * k / 1080;
+        a = .35 + .65 * (.5 + .5 * Math.sin(t * (1 + q.v * 2) + q.p));
+        ctx.fillStyle = hexA(th.text, a); ctx.beginPath(); ctx.arc(x, y, sz, 0, 6.28); ctx.fill(); break;
+      case "bubbles":
+        y = wrap(q.y - t * .03 * q.v) * H * 1.1 - H * .05; x = (q.x + .015 * Math.sin(t * 1.3 + q.p)) * W; sz = (4 + q.s * 16) * k / 1080;
+        ctx.strokeStyle = hexA(th.accent, .35); ctx.lineWidth = 1.5 * k / 1080; ctx.beginPath(); ctx.arc(x, y, sz, 0, 6.28); ctx.stroke();
+        ctx.fillStyle = hexA(th.text, .25); ctx.beginPath(); ctx.arc(x - sz * .35, y - sz * .35, sz * .25, 0, 6.28); ctx.fill(); break;
+      case "dust": case "ash":
+        y = wrap(q.y + t * (type === "ash" ? .012 : -.004) * q.v) * H; x = wrap(q.x + .01 * Math.sin(t * .4 + q.p) + t * .003) * W; sz = (1 + q.s * 3) * k / 1080;
+        ctx.fillStyle = hexA(type === "ash" ? th.text : th.accent, .25 + .3 * q.s); ctx.beginPath(); ctx.arc(x, y, sz, 0, 6.28); ctx.fill(); break;
+      case "cells":
+        x = wrap(q.x + t * .006 * q.v) * W; y = (q.y + .03 * Math.sin(t * .3 + q.p)) * H; sz = (30 + q.s * 70) * k / 1080;
+        ctx.strokeStyle = hexA(th.accent, .18); ctx.lineWidth = 3 * k / 1080; ctx.fillStyle = hexA(th.accent, .05);
+        ctx.beginPath(); ctx.arc(x, y, sz, 0, 6.28); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = hexA(th.accent2, .15); ctx.beginPath(); ctx.arc(x + sz * .2, y - sz * .1, sz * .3, 0, 6.28); ctx.fill(); break;
+      case "sparks": {
+        x = wrap(q.x + .02 * Math.sin(t * .2 * q.v + q.p)) * W; y = wrap(q.y + .02 * Math.cos(t * .17 * q.v + q.p)) * H;
+        q._x = x; q._y = y; sz = (1.5 + q.s * 2.5) * k / 1080;
+        ctx.fillStyle = hexA(th.accent2, .7); ctx.beginPath(); ctx.arc(x, y, sz, 0, 6.28); ctx.fill(); break; }
+      case "rain":
+        x = wrap(q.x + t * .05 * q.v) * W; y = wrap(q.y + t * .5 * q.v) * H; sz = (12 + q.s * 26) * k / 1080;
+        ctx.strokeStyle = hexA(th.accent, .25); ctx.lineWidth = 1.5 * k / 1080; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - sz * .2, y - sz); ctx.stroke(); break;
+      case "leaves":
+        y = wrap(q.y + t * .025 * q.v) * H; x = wrap(q.x + .03 * Math.sin(t * .8 + q.p)) * W; sz = (6 + q.s * 10) * k / 1080;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(t * .9 * q.v + q.p); ctx.fillStyle = hexA(q.s > .5 ? th.accent : th.accent2, .4);
+        ctx.beginPath(); ctx.ellipse(0, 0, sz, sz * .45, 0, 0, 6.28); ctx.fill(); ctx.restore(); break;
+      case "coins":
+        y = wrap(q.y + t * .03 * q.v) * H; x = q.x * W; sz = (8 + q.s * 12) * k / 1080;
+        ctx.save(); ctx.translate(x, y); ctx.scale(Math.abs(Math.cos(t * 2 * q.v + q.p)) + .08, 1);
+        ctx.fillStyle = hexA(th.accent2, .45); ctx.beginPath(); ctx.arc(0, 0, sz, 0, 6.28); ctx.fill();
+        ctx.strokeStyle = hexA(th.bg1, .4); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, sz * .65, 0, 6.28); ctx.stroke(); ctx.restore(); break;
+      case "embers": default: {
+        const life = wrap(q.y - t * .04 * q.v); y = life * H; x = (q.x + .02 * Math.sin(t * 1.5 + q.p)) * W; sz = (1.5 + q.s * 3) * k / 1080;
+        a = Math.min(1, life * 2) * .8;
+        ctx.fillStyle = hexA(th.accent, a); ctx.shadowColor = th.accent; ctx.shadowBlur = 8;
+        ctx.beginPath(); ctx.arc(x, y, sz, 0, 6.28); ctx.fill(); ctx.shadowBlur = 0; }
+    }
+  }
+  if (type === "sparks") {
+    ctx.lineWidth = 1 * k / 1080;
+    for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
+      const a = parts[i], b = parts[j], d = Math.hypot(a._x - b._x, a._y - b._y), lim = k * .16;
+      if (d < lim) { ctx.strokeStyle = hexA(th.accent, .18 * (1 - d / lim)); ctx.beginPath(); ctx.moveTo(a._x, a._y); ctx.lineTo(b._x, b._y); ctx.stroke(); }
+    }
+  }
+  ctx.restore();
+  const v = ctx.createRadialGradient(W / 2, H / 2, k * .45, W / 2, H / 2, Math.max(W, H) * .75);
+  v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.55)");
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+}
+
+// ------------------------------------------------------------------ init
+function init(plan) {
+  P = plan; W = plan.w; H = plan.h; PORT = H > W;
+  const st = $("#stage"), th = plan.theme;
+  st.style.width = W + "px"; st.style.height = H + "px";
+  for (const k in th) st.style.setProperty("--" + k, th[k]);
+  st.style.setProperty("--W", W + "px");
+  setupBg();
+  const holder = $("#scenes");
+  plan.scenes.forEach((sc, i) => {
+    const el = document.createElement("section");
+    el.className = "scene tpl-" + sc.template;
+    el.innerHTML = (T[sc.template] || T.art)(sc);
+    holder.appendChild(el);
+    el.querySelectorAll("[data-art]").forEach(h => {
+      const root = h.attachShadow({ mode: "open" });
+      root.innerHTML = `<style>:host{display:block;width:100%;height:100%}svg{width:100%;height:100%;display:block;overflow:visible}</style>` + sc.art_svg;
+    });
+    el.style.display = "block";
+    document.fonts && fitAll(el);
+    const counts = [...el.querySelectorAll("[data-count]")].map(setupCount).filter(Boolean);
+    const anims = [...el.querySelectorAll("[data-a]")].map(e => ({ e, k: e.dataset.a, d: parseFloat(e.dataset.d) }));
+    el.style.display = "none";
+    S.push({ sc, el, counts, anims, arts: [...el.querySelectorAll("[data-art]")], fills: [...el.querySelectorAll("[data-fill]")],
+             strikes: [...el.querySelectorAll("[data-strike]")], kb: [...el.querySelectorAll(".kb")] });
+  });
+  // static overlays
+  const cap = $("#caption"), brand = $("#brand"), chap = $("#chapterTag");
+  brand.textContent = plan.channel || "";
+  if (PORT) {
+    cap.style.top = u(1480); cap.style.fontSize = u(74); cap.style.padding = `0 ${u(60)}`;
+    cap.style.webkitTextStroke = u(3) + " #000"; cap.style.textShadow = `0 ${u(6)} ${u(18)} rgba(0,0,0,.8)`;
+    brand.style.cssText += `left:0;right:0;text-align:center;top:${u(70)};font-size:${u(34)}`;
+    chap.style.display = "none";
+  } else {
+    cap.style.top = u(965); cap.style.fontSize = u(50); cap.style.padding = `0 ${u(200)}`;
+    cap.style.textShadow = `0 ${u(3)} ${u(10)} rgba(0,0,0,.9)`;
+    brand.style.cssText += `right:${u(50)};bottom:${u(30)};font-size:${u(26)}`;
+    chap.style.cssText += `left:${u(50)};top:${u(36)};font-size:${u(28)}`;
+  }
+  if (!plan.progress) $("#progress").style.display = "none";
+  return true;
+}
+
+// ------------------------------------------------------------------ per-frame
+let current = -1;
+function applyEntrance(a, lt) {
+  const p = clamp((lt - a.d) / .55), e = easeOut(p), s = a.e.style;
+  s.opacity = p <= 0 ? 0 : Math.min(1, p * 1.6);
+  switch (a.k) {
+    case "up": s.transform = `translateY(${(1 - e) * 60}px)`; break;
+    case "left": s.transform = `translateX(${(1 - e) * -90}px)`; break;
+    case "right": s.transform = `translateX(${(1 - e) * 90}px)`; break;
+    case "pop": s.transform = `scale(${.6 + .4 * easeBack(p)})`; break;
+    case "wipe": s.clipPath = `inset(0 ${(1 - e) * 100}% 0 0)`; s.opacity = 1; break;
+    default: break;
+  }
+  if (a.e.classList.contains("pulse") && p >= 1) s.transform = `scale(${1 + .04 * Math.sin((lt - a.d) * 5)})`;
+}
+function renderAt(t) {
+  drawBg(t);
+  let i = S.findIndex(o => t >= o.sc.start && t < o.sc.start + o.sc.dur);
+  if (i < 0) i = t < 0 ? 0 : S.length - 1;
+  if (i !== current) { if (current >= 0) S[current].el.style.display = "none"; S[i].el.style.display = "block"; current = i; }
+  const o = S[i], lt = t - o.sc.start, dur = o.sc.dur;
+  // scene fade in / out
+  const fin = i === 0 ? 1 : clamp(lt / .3), fout = i === S.length - 1 ? 1 : clamp((dur - lt) / .25);
+  o.el.style.opacity = Math.min(fin, fout);
+  o.anims.forEach(a => applyEntrance(a, lt));
+  o.counts.forEach(c => { const p = easeOut(clamp((lt - .15) / 1.3)); c.el.textContent = c.fmt(c.val * p); });
+  o.fills.forEach(f => { const p = clamp((lt - .3) / parseFloat(f.dataset.fill));
+    if (PORT) f.style.clipPath = `inset(0 0 ${(1 - p) * 100}% 0)`;
+    else f.style.clipPath = `inset(0 ${(1 - p) * 100}% 0 0)`; });
+  o.strikes.forEach(s => { const p = easeOut(clamp((lt - parseFloat(s.dataset.strike)) / .4)); s.style.width = (p * 92) + "%"; if (p > 0) s.parentElement.style.opacity = 1 - .45 * p; });
+  o.kb.forEach(k => { const p = lt / Math.max(dur, 1);
+    k.style.transform = `scale(${1.0 + .06 * p}) translateY(${-10 * p}px)`;
+    if (k.classList.contains("pop")) { const q = easeBack(clamp(lt / .6)); k.style.transform += ` scale(${.85 + .15 * q})`; } });
+  // seek the SVG's own CSS animations (paused, so every frame is deterministic)
+  o.arts.forEach(h => h.shadowRoot.getAnimations().forEach(an => { an.pause(); an.currentTime = lt * 1000; }));
+  // captions
+  const cap = $("#caption"); let html = "";
+  const chunk = (o.sc.captions || []).find(c => lt >= c.t0 && lt < c.t1);
+  if (chunk) {
+    const n = chunk.words.length, k = Math.floor(clamp((lt - chunk.t0) / (chunk.t1 - chunk.t0), 0, .9999) * n);
+    html = chunk.words.map((w, j) => `<span class="${j <= k ? "on" : ""}" style="${j === k && PORT ? "transform:scale(1.08)" : ""}">${esc(w)}</span>`).join(" ");
+  }
+  if (cap._h !== html) { cap.innerHTML = html; cap._h = html; }
+  const chap = $("#chapterTag"); const ct = o.sc.template === "chapter" ? "" : (o.sc.chapter || "");
+  if (chap._t !== ct) { chap.textContent = ct; chap._t = ct; }
+  if (P.progress) $("#progress").style.width = (100 * t / P.total) + "%";
+  // short black flash at the very start/end for clean loops
+  $("#flash").style.opacity = t < .12 ? 1 - t / .12 : 0;
+  return true;
+}
+</script>
+</body>
+</html>

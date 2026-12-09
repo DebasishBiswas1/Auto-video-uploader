@@ -1,0 +1,156 @@
+{
+ "niche": "space",
+ "title": "What Happens If You Fall Into a Black Hole?",
+ "description": "A trip past the point of no return.\n\nWe follow a falling astronaut from the outside in.",
+ "tags": [
+  "black holes",
+  "space"
+ ],
+ "thumbnail_text": "POINT OF NO RETURN",
+ "pinned_comment": "Would you go?",
+ "art_pool": [
+  {
+   "id": "a1",
+   "description": "black hole with spinning disk"
+  },
+  {
+   "id": "a2",
+   "description": "rocket flying"
+  },
+  {
+   "id": "a3",
+   "description": "ringed planet"
+  },
+  {
+   "id": "a4",
+   "description": "telescope"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "L01",
+   "template": "title",
+   "narration": "Imagine stepping off a spaceship and drifting toward the darkest object in the universe. What would you actually see?",
+   "heading": "Falling Into a Black Hole",
+   "subheading": "A one-way trip, explained",
+   "big_value": "",
+   "items": [],
+   "art_id": "a1",
+   "chapter": "Intro"
+  },
+  {
+   "id": "L02",
+   "template": "chapter",
+   "narration": "Let's start with what a black hole really is.",
+   "heading": "What Is It?",
+   "subheading": "Chapter 1",
+   "big_value": "",
+   "items": [],
+   "art_id": "a3",
+   "chapter": "What Is It?"
+  },
+  {
+   "id": "L03",
+   "template": "fact",
+   "narration": "The closest known black hole, Gaia BH1, sits about one thousand five hundred sixty light years away from Earth.",
+   "heading": "Distance to Gaia BH1",
+   "subheading": "",
+   "big_value": "1,560 ly",
+   "items": [],
+   "art_id": "a4",
+   "chapter": "What Is It?"
+  },
+  {
+   "id": "L04",
+   "template": "list",
+   "narration": "Every black hole has three key parts: a singularity, an event horizon, and often a glowing accretion disk around it.",
+   "heading": "Anatomy of a Black Hole",
+   "subheading": "",
+   "big_value": "",
+   "items": [
+    "Singularity",
+    "Event horizon",
+    "Accretion disk"
+   ],
+   "art_id": "a1",
+   "chapter": "What Is It?"
+  },
+  {
+   "id": "L05",
+   "template": "compare",
+   "narration": "Compare a stellar black hole with a supermassive one. One is a few times our Sun. The other is millions of times heavier.",
+   "heading": "Size Matters",
+   "subheading": "Up to billions of Suns",
+   "big_value": "",
+   "items": [
+    "Stellar",
+    "Supermassive"
+   ],
+   "art_id": "a3",
+   "chapter": "What Is It?"
+  },
+  {
+   "id": "L06",
+   "template": "myth_fact",
+   "narration": "Many people think black holes suck in everything like a cosmic vacuum. Actually, from far away, they pull just like any other object of the same mass.",
+   "heading": "",
+   "subheading": "",
+   "big_value": "",
+   "items": [
+    "Black holes suck up everything nearby",
+    "Far away, they pull like any star of equal mass"
+   ],
+   "art_id": "",
+   "chapter": "What Is It?"
+  },
+  {
+   "id": "L07",
+   "template": "timeline",
+   "narration": "Our picture of black holes grew over a century, from Einstein's equations to the first real image in twenty nineteen.",
+   "heading": "A Century of Discovery",
+   "subheading": "",
+   "big_value": "",
+   "items": [
+    "1915 | Einstein's relativity",
+    "1971 | Cygnus X-1 found",
+    "2015 | Gravitational waves",
+    "2019 | First image"
+   ],
+   "art_id": "",
+   "chapter": "What Is It?"
+  },
+  {
+   "id": "L08",
+   "template": "quote",
+   "narration": "As Stephen Hawking put it, black holes ain't as black as they are painted.",
+   "heading": "Black holes ain't as black as they are painted.",
+   "subheading": "Stephen Hawking, Reith Lectures 2016",
+   "big_value": "",
+   "items": [],
+   "art_id": "",
+   "chapter": "What Is It?"
+  },
+  {
+   "id": "L09",
+   "template": "art",
+   "narration": "Now picture your rocket getting closer and closer, as time itself starts to stretch around you.",
+   "heading": "Time slows down",
+   "subheading": "",
+   "big_value": "",
+   "items": [],
+   "art_id": "a2",
+   "chapter": "The Fall"
+  },
+  {
+   "id": "L10",
+   "template": "outro",
+   "narration": "So, would you take the trip? Tell me in the comments, and subscribe for more strange space facts.",
+   "heading": "Would you take the trip?",
+   "subheading": "Subscribe for more",
+   "big_value": "",
+   "items": [],
+   "art_id": "a1",
+   "chapter": "The Fall"
+  }
+ ]
+}
