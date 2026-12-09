@@ -1,0 +1,99 @@
+name: Daily videos (free AI)
+
+on:
+  schedule:
+    - cron: "17 11 * * *"        # 11:17 UTC = 4:47 PM IST (GitHub often starts a bit late)
+  workflow_dispatch:              # "Run workflow" button
+    inputs:
+      upload:
+        description: "Upload to YouTube?"
+        type: boolean
+        default: true
+      niche:
+        description: "Niche (leave 'auto' to rotate)"
+        type: choice
+        default: auto
+        options: [auto, space, ocean, ancient, biology, psychology, earth, paleo, philosophy, finance, mythology]
+      force:
+        description: "Make another set even if today's is already uploaded"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write                 # lets the job commit history.json
+  models: read                    # free GitHub Models (last backup AI) with the built-in token
+
+concurrency:
+  group: daily-videos
+  cancel-in-progress: false
+
+jobs:
+  make-videos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: System packages
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg fonts-noto-color-emoji
+
+      - name: Python packages + Chromium
+        run: |
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Cache voice model
+        uses: actions/cache@v4
+        with:
+          path: models
+          key: kokoro-v1.0
+
+      - name: Make (and upload) today's videos
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LLM_CHAIN: ${{ vars.LLM_CHAIN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          CHANNEL_NAME: ${{ vars.CHANNEL_NAME || 'Curiosity Facts' }}
+          PRIVACY: ${{ vars.PRIVACY || 'public' }}
+          RENDER_WORKERS: "4"
+        run: |
+          ARGS=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ inputs.upload }}" = "false" ]; then ARGS="$ARGS --no-upload"; fi
+            if [ "${{ inputs.niche }}" != "auto" ]; then ARGS="$ARGS --niche ${{ inputs.niche }}"; fi
+            if [ "${{ inputs.force }}" = "true" ]; then ARGS="$ARGS --force"; fi
+          fi
+          python pipeline.py $ARGS
+
+      - name: Keep the videos for 7 days (download from the run page)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: videos-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            out/*/long.mp4
+            out/*/short.mp4
+            out/*/thumbnail.jpg
+            out/*/*.json
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Save history (so topics never repeat)
+        if: always()
+        run: |
+          git config user.name "video-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add history.json
+          git diff --cached --quiet || (git commit -m "Add $(date -u +%F) videos to history" && git push)
